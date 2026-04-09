@@ -2,10 +2,11 @@
 
 import { usePlayback } from "@/hooks/usePlayback";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
-import { Solution, SortingState, GraphState, PathfindingState } from "@/lib/types";
+import { Solution, SortingState, GraphState, PathfindingState, SearchState } from "@/lib/types";
 import { SortingVisualizer } from "@/visualizations/SortingVisualizer";
 import { GraphVisualizer } from "@/visualizations/GraphVisualizer";
 import { PathfindingVisualizer } from "@/visualizations/PathfindingVisualizer";
+import { SearchVisualizer } from "@/visualizations/SearchVisualizer";
 import { PlaybackControls } from "@/components/PlaybackControls";
 import { StatusBar } from "@/components/StatusBar";
 import { TextOnlyMode } from "@/components/TextOnlyMode";
@@ -43,7 +44,12 @@ export function VisualizationPanel({ solution, isPlaying, onPlayStateChange }: V
   });
 
   const currentStepData = steps[playback.currentStep];
-  const state = currentStepData?.state as SortingState | GraphState | PathfindingState | null;
+  const state = currentStepData?.state as SortingState | GraphState | PathfindingState | SearchState | null;
+
+  // Debug: log state issues
+  if (process.env.NODE_ENV === 'development' && algorithmType !== 'text-only') {
+    console.log('[VizPanel]', { algorithmType, step: playback.currentStep, hasState: !!state, stateType: typeof state });
+  }
 
   return (
     <div className="flex flex-col h-full">
@@ -60,16 +66,20 @@ export function VisualizationPanel({ solution, isPlaying, onPlayStateChange }: V
           <PathfindingVisualizer state={state as PathfindingState} />
         )}
         
-        {algorithmType === "text-only" && (
+        {algorithmType === "search" && state && (
+          <SearchVisualizer state={state as SearchState} />
+        )}
+        
+        {(algorithmType === "text-only") && (
           <TextOnlyMode 
             algorithmType={algorithmType} 
             explanation={explanation} 
           />
         )}
         
-        {!state && algorithmType !== "text-only" && (
+        {!state && (algorithmType === "sorting" || algorithmType === "graph" || algorithmType === "pathfinding") && (
           <div className="flex items-center justify-center h-64" style={{ color: "rgba(30,41,59,0.4)" }}>
-            Visualization not yet implemented for {algorithmType}
+            No visualization data for step {playback.currentStep + 1}
           </div>
         )}
       </div>

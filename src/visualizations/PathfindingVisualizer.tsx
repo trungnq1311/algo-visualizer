@@ -42,8 +42,8 @@ export function PathfindingVisualizer({ state }: PathfindingVisualizerProps) {
           row.map((cell, colIndex) => {
             const x = colIndex * (CELL_SIZE + GAP);
             const y = rowIndex * (CELL_SIZE + GAP);
-            const isStart = start.row === rowIndex && start.col === colIndex;
-            const isEnd = end.row === rowIndex && end.col === colIndex;
+            const isStart = start?.row === rowIndex && start?.col === colIndex;
+            const isEnd = end?.row === rowIndex && end?.col === colIndex;
             const color = isStart ? cellColors.start : isEnd ? cellColors.end : cellColors[cell];
 
             return (

@@ -8,12 +8,20 @@ const TIMEOUT_MS = parseInt(process.env.OPENROUTER_TIMEOUT_MS || "30000");
 // Model fallback chain
 const MODELS = [
   "openai/gpt-oss-120b:free",            // Primary
-  "stepfun/step-3.5-flash:free",          // Fallback 1
+  "nvidia/nemotron-3-super-120b-a12b:free",  // Fallback 1
   "meta-llama/llama-3.3-70b-instruct:free", // Fallback 2
 ];
 
-const SYSTEM_PROMPT = `You are an algorithm visualization assistant. Given a user's algorithm problem, you must respond with valid JSON in exactly this format:
+const SYSTEM_PROMPT = `You are an algorithm visualization assistant. Given a user's algorithm problem, respond with valid JSON that can be visualized.
 
+IMPORTANT: Only use these algorithm types:
+- "sorting" — for sorting algorithms (bubble, quick, merge, etc.)
+- "graph" — for graph algorithms (BFS, DFS, Dijkstra, etc.)
+- "pathfinding" — for path finding (A*, maze solving, etc.)
+- "search" — for search algorithms (binary search, linear search, etc.)
+- "text-only" — ONLY for problems that truly cannot be visualized
+
+Response format:
 {
   "algorithmType": "sorting" | "graph" | "pathfinding" | "search" | "text-only",
   "solution": {
@@ -24,6 +32,7 @@ const SYSTEM_PROMPT = `You are an algorithm visualization assistant. Given a use
           // For sorting: { array: number[], comparing: number[], swapping: number[], sorted: number[] }
           // For graph: { nodes: {id, label}[], edges: {from, to, weight?}[], highlighted: string[], path?: string[] }
           // For pathfinding: { grid: string[][], start: {row, col}, end: {row, col} }
+          // For search: { array: number[], comparing: number[], found: number[], target: number }
           // For text-only: null
         }
       }
@@ -33,14 +42,30 @@ const SYSTEM_PROMPT = `You are an algorithm visualization assistant. Given a use
   }
 }
 
-For sorting visualization, each step should show:
-- array: current state of the array
-- comparing: indices being compared (highlight in amber)
-- swapping: indices being swapped (highlight in red)
-- sorted: indices that are fully sorted (highlight in green)
+For sorting visualization, each step must include:
+- array: current state of the array (required, array of numbers)
+- comparing: indices being compared (required, array of indices)
+- swapping: indices being swapped (required, array of indices)
+- sorted: indices that are sorted (required, array of indices)
 
-Keep steps to a reasonable number (10-30) for clear visualization.
-If the problem cannot be visualized (e.g., system architecture, theory), use "text-only" algorithmType.`;
+For graph visualization:
+- nodes: array of {id, label}
+- edges: array of {from, to, weight?}
+- highlighted: array of node/edge IDs to highlight
+
+For pathfinding visualization:
+- grid: 2D array of cell types
+- start: {row, col} (required)
+- end: {row, col} (required)
+
+For search visualization (linear search, binary search):
+- array: array of numbers being searched
+- comparing: indices currently being checked
+- found: indices where target was found
+- target: the number being searched for
+
+Keep steps to 10-30 for clear visualization.
+If the problem genuinely cannot be visualized, use "text-only" with null state.`;
 
 export async function solveProblem(problem: string): Promise<Solution> {
   if (!OPENROUTER_API_KEY) {

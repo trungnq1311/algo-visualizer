@@ -2,12 +2,12 @@ export type AlgorithmType =
   | "sorting" 
   | "graph" 
   | "pathfinding" 
-  | "search" 
+  | "search"
   | "text-only";
 
 export interface VisualizationStep {
   description: string;
-  state: SortingState | GraphState | PathfindingState | null;
+  state: SortingState | GraphState | PathfindingState | SearchState | null;
 }
 
 export interface SortingState {
@@ -42,6 +42,13 @@ export interface PathfindingState {
   grid: GridCell[][];
   start: { row: number; col: number };
   end: { row: number; col: number };
+}
+
+export interface SearchState {
+  array: number[];
+  comparing: number[];
+  found: number[];
+  target: number;
 }
 
 export type GridCell = "empty" | "wall" | "start" | "end" | "visited" | "path";
@@ -97,17 +104,23 @@ const GraphStateSchema = z.object({
 });
 
 const PathfindingStateSchema = z.object({
-  grid: z.array(z.array(z.enum(["empty", "wall", "start", "end", "visited", "path"]))),
-  start: z.object({ row: z.number(), col: z.number() }),
-  end: z.object({ row: z.number(), col: z.number() }),
+  grid: z.array(z.array(z.string())), // Accept any string values, not just enum
+  start: z.object({ row: z.number(), col: z.number() }).nullable(),
+  end: z.object({ row: z.number(), col: z.number() }).nullable(),
 });
 
-export const VisualizationStepSchema: z.ZodType<VisualizationStep> = z.lazy(() =>
-  z.object({
-    description: z.string(),
-    state: z.union([SortingStateSchema, GraphStateSchema, PathfindingStateSchema, z.null()]),
-  })
-);
+// Make state optional and nullable to handle LLM variations
+const StateSchema = z.union([
+  SortingStateSchema,
+  GraphStateSchema,
+  PathfindingStateSchema,
+  z.null(),
+]).optional();
+
+export const VisualizationStepSchema = z.object({
+  description: z.string(),
+  state: z.unknown().optional(), // Accept any state object or null
+});
 
 export const SolutionSchema = z.object({
   algorithmType: z.enum(["sorting", "graph", "pathfinding", "search", "text-only"]),
@@ -119,9 +132,11 @@ export const SolutionSchema = z.object({
 });
 
 export function parseLLMResponse(data: unknown): Solution {
+  // Validate structure but be lenient with state content
   const result = SolutionSchema.safeParse(data);
   if (!result.success) {
     throw new Error(`Invalid LLM response: ${result.error.message}`);
   }
-  return result.data;
+  // Cast to Solution - trust that the LLM provided valid structure
+  return result.data as unknown as Solution;
 }
